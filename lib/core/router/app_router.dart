@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/auth/presentation/screens/onboarding_screen.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/auth/presentation/screens/forgot_password_screen.dart';
+import '../../features/auth/presentation/screens/verify_email_screen.dart';
 
 /// The central router for ElimuPath.
 ///
 /// Auth redirect logic:
 ///   - Not logged in       → /login
+///   - Logged in but not verified → /verify-email
 ///   - Logged in (student) → /home
 ///   - Logged in (admin)   → /admin
 ///
-/// The [isLoggedIn] and [userRole] values should come from
+/// The [isLoggedIn], [userRole], and [emailVerified] values should come from
 /// AuthBloc state once Frank wires it up.
 class AppRouter {
   /// Build the GoRouter instance.
@@ -16,6 +23,7 @@ class AppRouter {
   static GoRouter router({
     required bool isLoggedIn,
     required String? userRole,
+    required bool emailVerified,
   }) {
     return GoRouter(
       initialLocation: '/login',
@@ -23,15 +31,21 @@ class AppRouter {
         final loggingIn = state.matchedLocation == '/login' ||
             state.matchedLocation == '/register' ||
             state.matchedLocation == '/forgot-password' ||
-            state.matchedLocation == '/onboarding';
+            state.matchedLocation == '/onboarding' ||
+            state.matchedLocation == '/verify-email';
 
         // Not logged in → force to login (unless already there)
         if (!isLoggedIn) {
           return loggingIn ? null : '/login';
         }
 
+        // Logged in but email not verified → force to verification screen
+        if (!emailVerified && state.matchedLocation != '/verify-email') {
+          return '/verify-email';
+        }
+
         // Logged in but still on a login page → send to correct home
-        if (loggingIn) {
+        if (loggingIn && emailVerified) {
           return userRole == 'schoolAdmin' ? '/admin' : '/home';
         }
 
@@ -41,27 +55,34 @@ class AppRouter {
       routes: [
         // ── Auth routes (Frank) ──
         GoRoute(
-          path: '/login',
-          name: 'login',
-          builder: (context, state) => const _PlaceholderScreen(title: 'Login'),
-        ),
-        GoRoute(
-          path: '/register',
-          name: 'register',
-          builder: (context, state) =>
-              const _PlaceholderScreen(title: 'Register'),
-        ),
-        GoRoute(
-          path: '/forgot-password',
-          name: 'forgot-password',
-          builder: (context, state) =>
-              const _PlaceholderScreen(title: 'Forgot Password'),
+          path: '/splash',
+          name: 'splash',
+          builder: (context, state) => const SplashScreen(),
         ),
         GoRoute(
           path: '/onboarding',
           name: 'onboarding',
-          builder: (context, state) =>
-              const _PlaceholderScreen(title: 'Onboarding'),
+          builder: (context, state) => const OnboardingScreen(),
+        ),
+        GoRoute(
+          path: '/login',
+          name: 'login',
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/register',
+          name: 'register',
+          builder: (context, state) => const RegisterScreen(),
+        ),
+        GoRoute(
+          path: '/forgot-password',
+          name: 'forgot-password',
+          builder: (context, state) => const ForgotPasswordScreen(),
+        ),
+        GoRoute(
+          path: '/verify-email',
+          name: 'verify-email',
+          builder: (context, state) => const VerifyEmailScreen(),
         ),
 
         // ── Student/Parent routes (Armstrong) ──
@@ -105,15 +126,14 @@ class AppRouter {
         GoRoute(
           path: '/admin',
           name: 'admin',
-          builder: (context, state) =>
-              const _PlaceholderScreen(title: 'Admin Panel'),
+          builder: (context, state) => const _PlaceholderScreen(title: 'Admin Panel'),
         ),
       ],
     );
   }
 }
 
-/// Temporary placeholder screen.
+/// Temporary placeholder screen for non-auth routes.
 /// Armstrong will replace each of these with real screens.
 class _PlaceholderScreen extends StatelessWidget {
   final String title;
